@@ -39,68 +39,114 @@
 flipkart_distributed_system/
 ├── src/
 │   ├── common/             # Serializable Message Protocol & Models (Product, Order, CartItem, Constants)
-│   ├── gateway/            # API Gateway Server (Port 8000)
 │   ├── catalog/            # Product Catalog Microservice (Port 8001)
-│   ├── order/              # Order Service & 2PC Transaction Coordinator (Port 8002)
 │   ├── payment/            # Payment Service & 2PC Escrow Participant (Port 8003)
+│   ├── order/              # Order Service & 2PC Transaction Coordinator (Port 8002)
+│   ├── gateway/            # API Gateway Server (Port 8000)
 │   ├── web/                # Embedded Java HTTP REST Web Server (Port 8080)
+│   ├── main/               # Unified Master Controller launching all 5 nodes
 │   ├── client/             # Interactive Flipkart Customer Console CLI
 │   └── test/               # Concurrency Flash Sale Stress Test
 ├── web/
 │   └── index.html          # Flipkart Web Frontend (Customer Store, Seller Hub, Admin Console, 4-Step Checkout)
+├── screenshots/            # Application UI screenshots
 ├── docs/                   # Academic Deliverables (Word Docs)
-│   ├── ArchitectureofApp_RegNo.docx
-│   ├── ParadigmsandAlgorithms_RegNo.docx
-│   ├── RequirementSpecificationSimpleApp_RegNo.docx
-│   └── Tutorial_UsageManual_RegNo.docx
 ├── presentation/           # Academic Slide Deck
-│   └── Presentation_Flipkart_Distributed.pptx
-├── bin/                    # Compiled Java .class bytecode
-├── build.bat               # One-click compile script for all Java classes
-├── start_web_server.bat    # Launches Web Server on :8080 and opens browser
-├── start_all_servers.bat   # Launches all 4 microservices in separate windows
-├── start_client.bat        # Launches interactive client console
-├── run_flash_sale_simulation.bat # Launches 10-thread flash sale test
-├── generate_all_formal_docs.py   # Regenerates all academic Word documents
-├── generate_presentation.py      # Regenerates PowerPoint slide decks
-└── package_submission.py   # Bundles everything into submission zip
+└── bin/                    # Compiled Java .class bytecode (generated on build)
 ```
 
 ---
 
-## 🚀 Quick Execution Guide (Windows)
+## 🚀 Manual Execution Guide & Guidelines
 
-### 1. Compile Source Code
-Double-click `build.bat` or run:
+### Prerequisites
+- **Java JDK 8 or higher** installed (`java -version` and `javac -version` must work in your terminal).
+- **Zero external libraries required** — built strictly with standard Java SE APIs.
+- Run all commands from the project root directory (`flipkart_distributed_system/`).
+
+---
+
+### Step 1: Compile All Java Source Files
+
+**Windows (PowerShell):**
 ```powershell
-javac -d bin -sourcepath src src/common/*.java src/catalog/*.java src/payment/*.java src/order/*.java src/gateway/*.java src/client/*.java src/web/*.java src/test/*.java
+New-Item -ItemType Directory -Force -Path bin
+javac -d bin -sourcepath src src\common\*.java src\catalog\*.java src\payment\*.java src\order\*.java src\gateway\*.java src\client\*.java src\test\*.java src\web\*.java src\main\*.java
 ```
 
-### 2. Launch the Flipkart Web Application
-Double-click `start_web_server.bat` or run:
-```powershell
-java -cp bin web.FlipkartWebServer 8080
+**Windows (CMD) / macOS / Linux:**
+```bash
+mkdir -p bin
+javac -d bin -sourcepath src src/common/*.java src/catalog/*.java src/payment/*.java src/order/*.java src/gateway/*.java src/client/*.java src/test/*.java src/web/*.java src/main/*.java
 ```
-*Opens `http://localhost:8080` in your default browser.*
 
-### 3. Launch the Distributed Socket Cluster (Optional for Full Microservice Mesh)
-Double-click `start_all_servers.bat`:
-- **Gateway Server:** `localhost:8000`
-- **Catalog Microservice:** `localhost:8001`
-- **Order Microservice (2PC):** `localhost:8002`
-- **Payment Microservice:** `localhost:8003`
+---
 
-### 4. Launch Interactive Client CLI
-Double-click `start_client.bat` or run:
+### Step 2: Start the Full Platform (Recommended — Single Command)
+
+Launch the unified master controller (`FlipkartSystemMaster`), which starts **all 4 microservices + the Web UI server** together in the required order:
+
+```powershell
+java -cp bin main.FlipkartSystemMaster
+```
+
+Once running, open **`http://localhost:8080`** in your browser.
+
+---
+
+### Step 3: Alternative — Start Each Microservice Manually (Separate Terminals)
+
+If you prefer inspecting logs per node, open **5 separate terminals** in the project root and start them **in this exact order** (so dependencies bind before the gateway and web UI connect):
+
+1. **Terminal 1 — Catalog Microservice (`localhost:8001`):**
+   ```powershell
+   java -cp bin catalog.CatalogService
+   ```
+2. **Terminal 2 — Payment Microservice (`localhost:8003`):**
+   ```powershell
+   java -cp bin payment.PaymentService
+   ```
+3. **Terminal 3 — Order Service & 2PC Coordinator (`localhost:8002`):**
+   ```powershell
+   java -cp bin order.OrderService
+   ```
+4. **Terminal 4 — API Gateway Server (`localhost:8000`):**
+   ```powershell
+   java -cp bin gateway.ApiGatewayServer
+   ```
+5. **Terminal 5 — Web UI HTTP Server (`http://localhost:8080`):**
+   ```powershell
+   java -cp bin web.FlipkartWebServer
+   ```
+
+---
+
+### Step 4: Run Interactive Client CLI (Optional)
+
+With the cluster running (Step 2 or Step 3), launch the interactive terminal client in a new terminal:
+
 ```powershell
 java -cp bin client.FlipkartClient
 ```
 
-### 5. Run Concurrency Stress Test (Flash Sale)
-Double-click `run_flash_sale_simulation.bat` or run:
+---
+
+### Step 5: Run the Flash Sale Concurrency Stress Test
+
+With the cluster running (at least Catalog, Payment, Order, and API Gateway active), execute the 10-thread concurrency test in a new terminal:
+
 ```powershell
 java -cp bin test.FlashSaleSimulation
 ```
+
+**Expected behavior:** 10 concurrent buyer threads race for 3 limited stock units (`FK-APP-501`) via Two-Phase Commit, resulting in **3 committed orders**, **7 clean rejections**, and **0 overselling**.
+
+---
+
+### Troubleshooting & Guidelines
+- **Port Conflicts (`8000`–`8003`, `8080`):** Ensure no previous Java server instances are still bound to ports `8000`, `8001`, `8002`, `8003`, or `8080` before starting.
+- **Startup Order:** Always start **Catalog (`8001`)**, **Payment (`8003`)**, and **Order (`8002`)** before **API Gateway (`8000`)** and **Web Server (`8080`)**—or simply use `main.FlipkartSystemMaster`, which handles startup sequencing automatically.
+- **Socket Timeout:** Inter-service calls enforce a `5000ms` timeout (`Constants.SOCKET_TIMEOUT_MS`), triggering automatic 2PC rollback if a downstream node stops responding.
 
 ---
 
