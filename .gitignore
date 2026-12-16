@@ -1,0 +1,14 @@
+# Java compiled output
+bin/
+*.class
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Archives
+*.zip
+
+# Academic submission files (contain university roll number in filenames)
+docs/
+presentation/
